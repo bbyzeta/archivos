@@ -3,12 +3,15 @@ package csg.gob.mx.convocatoria.service;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import csg.gob.mx.convocatoria.dto.FolderMemberResponse;
+import csg.gob.mx.convocatoria.dto.UserSuggestionResponse;
 import csg.gob.mx.convocatoria.entity.FolderEntity;
 import csg.gob.mx.convocatoria.entity.FolderMemberEntity;
 import csg.gob.mx.convocatoria.entity.UserEntity;
@@ -36,6 +39,21 @@ public class FolderMemberService {
         return memberRepository.findByFolderIdOrderByCreatedAtAsc(folderId).stream().map(this::toResponse).toList();
     }
 
+
+    /** Sugerencias para invitar: usuarios activos que coinciden con el texto, sin el dueño ni quienes ya tienen acceso. */
+    @Transactional(readOnly = true)
+    public List<UserSuggestionResponse> searchCandidates(UUID folderId, String requester, String term) {
+        FolderEntity folder = accessService.require(folderId, requester, AccessLevel.OWNER).folder();
+        String text = term == null ? "" : term.trim();
+        if (text.isEmpty()) return List.of();
+
+        return userRepository.searchActive(text, PageRequest.of(0, 30)).stream()
+                .filter(u -> !u.getId().equals(folder.getCreatedBy().getId()))
+                .filter(u -> !memberRepository.existsByFolderIdAndUserId(folderId, u.getId()))
+                .limit(8)
+                .map(u -> new UserSuggestionResponse(u.getUsername(), u.getFullName()))
+                .toList();
+    }
     @Transactional
     public FolderMemberResponse add(UUID folderId, String requester, String username, String permission) {
         FolderEntity folder = accessService.require(folderId, requester, AccessLevel.OWNER).folder();

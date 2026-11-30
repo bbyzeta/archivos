@@ -3,8 +3,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, forkJoin, from, map, mergeMap, tap } from 'rxjs';
-import { Folder, FolderDirectory, FolderFile, FolderMember, MemberPermission } from '../../models/folder.model';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, forkJoin, from, interval, map, mergeMap, of, switchMap, tap } from 'rxjs';
+import { Folder, FolderDirectory, FolderFile, FolderMember, MemberPermission, UserSuggestion } from '../../models/folder.model';
 import { ExplorerPreferencesService } from '../../services/explorer-preferences.service';
 import { FolderService } from '../../services/folder.service';
 import { AlertaService } from '../alerts/alert-component';
@@ -16,6 +16,9 @@ import { NavbarComponent } from '../navbar-component/navbar-component';
 import { FolderEntry, isSameOrInside, joinPath, listDirectory, replacePathPrefix, sortListing } from '../../utils/file-explorer';
 import { copyToClipboard, publicPageUrl } from '../../utils/file-format';
 import { DEFAULT_FOLDER_COLOR } from '../../utils/folder-colors';
+
+/** Cada cuánto se refresca la carpeta para reflejar cambios de permisos o de otros usuarios. */
+const REFRESH_MS = 8000;
 
 /** Subidas simultáneas máximas. */
 const MAX_CONCURRENT_UPLOADS = 3;
@@ -106,6 +109,7 @@ export class FolderComponent {
       .subscribe();
 
     this.loadFolder();
+    this.watchChanges();
   }
 
   // ---------- selección y drag & drop ----------
@@ -380,8 +384,28 @@ export class FolderComponent {
     permission: ['VIEW' as MemberPermission]
   });
 
+  /** Usuarios sugeridos mientras se escribe en el buscador de invitados. */
+  readonly suggestions = signal<UserSuggestion[]>([]);
+
+  private readonly suggestionsSearch = this.shareForm.controls.username.valueChanges.pipe(
+    map((text) => text.trim()),
+    debounceTime(250),
+    distinctUntilChanged(),
+    switchMap((text) => (text && this.shareOpen()
+      ? this.folderService.searchCandidates(this.folderId, text).pipe(catchError(() => of([])))
+      : of([]))),
+    takeUntilDestroyed()
+  ).subscribe((list) => this.suggestions.set(list));
+
+  /** Elige una sugerencia: rellena el usuario y cierra la lista sin volver a buscar. */
+  pickSuggestion(suggestion: UserSuggestion): void {
+    this.shareForm.controls.username.setValue(suggestion.username, { emitEvent: false });
+    this.suggestions.set([]);
+  }
+
   openShare(): void {
     this.shareForm.reset({ username: '', permission: 'VIEW' });
+    this.suggestions.set([]);
     this.members.set([]);
     this.shareOpen.set(true);
     this.folderService.listMembers(this.folderId).subscribe({
@@ -392,6 +416,7 @@ export class FolderComponent {
 
   closeShare(): void {
     this.shareOpen.set(false);
+    this.suggestions.set([]);
   }
 
   addMember(): void {
@@ -404,7 +429,8 @@ export class FolderComponent {
     this.folderService.addMember(this.folderId, username.trim(), permission).subscribe({
       next: (member) => {
         this.members.update((list) => [...list, member]);
-        this.shareForm.patchValue({ username: '' });
+        this.shareForm.patchValue({ username: '' }, { emitEvent: false });
+        this.suggestions.set([]);
         this.shareForm.markAsUntouched();
         this.sharing.set(false);
       },
@@ -564,5 +590,35 @@ export class FolderComponent {
   private failLoading(): void {
     this.loading.set(false);
     this.alertService.mostrarAlertaError('No se pudo cargar la carpeta.');
+  }
+
+  /**
+   * Refresca en segundo plano la carpeta (permisos), sus archivos y subcarpetas. Se omite mientras hay subidas en curso
+   * o un modal abierto. Si el dueño quita el acceso, se vuelve a /home.
+   */
+  private watchChanges(): void {
+    interval(REFRESH_MS).pipe(
+      filter(() => !document.hidden && !this.loading() && !this.newFolderOpen() && !this.shareOpen()
+        && !this.uploads().some((u) => u.status === 'pending' || u.status === 'uploading')),
+      switchMap(() => forkJoin({
+        folder: this.folderService.get(this.folderId),
+        files: this.folderService.listFiles(this.folderId),
+        directories: this.folderService.listDirectories(this.folderId)
+      }).pipe(catchError((err: HttpErrorResponse) => {
+        if (err.status === 404 || err.status === 403) this.accessLost();
+        return of(null);
+      }))),
+      takeUntilDestroyed()
+    ).subscribe((data) => {
+      if (!data) return;
+      this.folder.set(data.folder);
+      this.files.set(data.files);
+      this.directories.set(data.directories);
+    });
+  }
+
+  private accessLost(): void {
+    this.alertService.mostrarAlertaError('Ya no tienes acceso a esta carpeta.');
+    this.router.navigate(['/home']);
   }
 }

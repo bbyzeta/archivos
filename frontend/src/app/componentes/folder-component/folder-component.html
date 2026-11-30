@@ -175,10 +175,23 @@
         </div>
         <div class="modal-body">
           <form class="row g-2 mb-3" [formGroup]="shareForm" (ngSubmit)="addMember()" autocomplete="off">
-            <div class="col-12 col-sm-6">
-              <input type="text" class="form-control" placeholder="Nombre de usuario" aria-label="Nombre de usuario"
+            <div class="col-12 col-sm-6 position-relative">
+              <input type="search" class="form-control" placeholder="Buscar usuario por nombre..." aria-label="Buscar usuario"
                      maxlength="100" formControlName="username"
                      [class.is-invalid]="shareForm.controls.username.invalid && shareForm.controls.username.touched">
+              @if (suggestions().length > 0) {
+                <ul class="list-group position-absolute w-100 shadow suggestions">
+                  @for (s of suggestions(); track s.username) {
+                    <li>
+                      <button type="button" class="list-group-item list-group-item-action text-start"
+                              (click)="pickSuggestion(s)">
+                        <span class="fw-semibold">{{ s.fullName }}</span>
+                        <span class="text-muted small ms-1">{{ s.username }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
             </div>
             <div class="col-7 col-sm-3">
               <select class="form-select" aria-label="Permiso" formControlName="permission">
@@ -192,7 +205,7 @@
           </form>
 
           @if (members().length === 0) {
-            <p class="text-muted small mb-0">Solo tú tienes acceso. Invita a otro usuario con su nombre de usuario.</p>
+            <p class="text-muted small mb-0">Solo tú tienes acceso. Busca a otro usuario por nombre y selecciónalo para invitarlo.</p>
           } @else {
             <ul class="list-group">
               @for (member of members(); track member.id) {

@@ -133,12 +133,11 @@ public class FolderService {
 
     /** Las operaciones de este servicio son exclusivas del dueño, por eso responden con acceso OWNER. */
     private FolderResponse toResponse(FolderEntity folder) {
-        return toResponse(folder, AccessLevel.OWNER);
+        return toResponse(folder, AccessLevel.OWNER, folder.getCreatedBy() == null ? "" : folder.getCreatedBy().getFullName());
     }
 
     /** Respuesta de la carpeta según el nivel de acceso del usuario que consulta. */
-    public FolderResponse toResponse(FolderEntity folder, AccessLevel level) {
-        String ownerName = folder.getCreatedBy() == null ? "" : folder.getCreatedBy().getFullName();
+    public FolderResponse toResponse(FolderEntity folder, AccessLevel level, String ownerName) {
         return new FolderResponse(folder.getId(), folder.getName(), folder.getPublicSlug(),
                 baseUrl + "/api/public/" + folder.getPublicSlug(), folder.getCreatedAt(), folder.getColor(),
                 level.name(), ownerName);

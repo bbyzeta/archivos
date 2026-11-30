@@ -198,4 +198,25 @@ class FolderSharingTest {
         members.remove(folder.getId(), mine.getId(), "luis");
         verify(memberRepository).delete(mine);
     }
+
+    @Test
+    void laBusquedaSugiereUsuariosSinElDuenoNiLosYaInvitados() {
+        UserEntity marta = user("marta");
+        UserEntity pedro = user("pedro");
+        when(userRepository.searchActive(any(), any())).thenReturn(List.of(ana, luis, marta, pedro));
+        when(memberRepository.existsByFolderIdAndUserId(folder.getId(), luis.getId())).thenReturn(true);
+
+        var result = members.searchCandidates(folder.getId(), "ana", " ar ");
+
+        assertThat(result).extracting("username").containsExactly("marta", "pedro");
+    }
+
+    @Test
+    void laBusquedaVaciaNoConsultaYSoloElDuenoPuedeBuscar() {
+        assertThat(members.searchCandidates(folder.getId(), "ana", "  ")).isEmpty();
+        verify(userRepository, never()).searchActive(any(), any());
+
+        membership(luis, "EDIT");
+        assertStatus(() -> members.searchCandidates(folder.getId(), "luis", "a"), HttpStatus.FORBIDDEN);
+    }
 }

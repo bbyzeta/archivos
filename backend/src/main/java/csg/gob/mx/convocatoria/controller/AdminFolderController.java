@@ -23,6 +23,7 @@ import csg.gob.mx.convocatoria.dto.AddFolderMemberRequest;
 import csg.gob.mx.convocatoria.dto.ColorRequest;
 import csg.gob.mx.convocatoria.dto.FolderMemberResponse;
 import csg.gob.mx.convocatoria.dto.UpdateFolderMemberRequest;
+import csg.gob.mx.convocatoria.dto.UserSuggestionResponse;
 import csg.gob.mx.convocatoria.dto.DirectoryColorRequest;
 import csg.gob.mx.convocatoria.dto.DirectoryRequest;
 import csg.gob.mx.convocatoria.dto.DirectoryResponse;
@@ -62,14 +63,14 @@ public class AdminFolderController {
     @GetMapping
     public List<FolderResponse> list(Authentication auth) {
         return accessService.accessibleTo(auth.getName()).stream()
-                .map(a -> folderService.toResponse(a.folder(), a.level()))
+                .map(a -> folderService.toResponse(a.folder(), a.level(), a.ownerName()))
                 .toList();
     }
 
     @GetMapping("/{id}")
     public FolderResponse get(@PathVariable UUID id, Authentication auth) {
         var access = accessService.require(id, auth.getName(), AccessLevel.VIEW);
-        return folderService.toResponse(access.folder(), access.level());
+        return folderService.toResponse(access.folder(), access.level(), access.ownerName());
     }
 
     @PostMapping
@@ -161,6 +162,13 @@ public class AdminFolderController {
         return memberService.list(id, auth.getName());
     }
 
+
+    /** Búsqueda de usuarios a quienes invitar (solo el dueño). */
+    @GetMapping("/{id}/members/candidates")
+    public List<UserSuggestionResponse> searchCandidates(@PathVariable UUID id, @RequestParam("q") String query,
+            Authentication auth) {
+        return memberService.searchCandidates(id, auth.getName(), query);
+    }
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)
     public FolderMemberResponse addMember(@PathVariable UUID id, @Valid @RequestBody AddFolderMemberRequest request,

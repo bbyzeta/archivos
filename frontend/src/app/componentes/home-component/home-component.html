@@ -37,9 +37,9 @@
         <i class="bi bi-search empty-icon"></i>
         No hay carpetas que coincidan con la búsqueda.
       </div>
-    } @else if (prefs.view() === 'grid') {
+} @else {      @for (section of sections(); track section.key) {      <section class="mb-4">        <h3 class="h6 section-title d-flex align-items-center gap-2 mb-3">          <i class="bi {{ section.icon }}"></i>{{ section.title }}          <span class="badge text-bg-light border">{{ section.folders.length }}</span>        </h3>        @if (section.folders.length === 0) {          <p class="text-muted small">{{ section.empty }}</p>        } @else if (prefs.view() === 'grid') {
       <div class="row g-3">
-        @for (folder of filteredFolders(); track folder.id) {
+        @for (folder of section.folders; track folder.id) {
           <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
             <div class="item-card h-100 position-relative">
               <div class="card-body-main">
@@ -84,7 +84,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (folder of filteredFolders(); track folder.id) {
+              @for (folder of section.folders; track folder.id) {
                 <tr>
                   <td class="text-break">
                     <a [routerLink]="['/folders', folder.id]" class="folder-link fw-semibold">
@@ -116,6 +116,9 @@
           </table>
         </div>
       </div>
+    }
+      </section>
+      }
     }
   }
 </main>

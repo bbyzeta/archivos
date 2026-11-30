@@ -31,3 +31,12 @@
   border-radius: 0.4rem;
   padding: 0.5rem 0.75rem;
 }
+
+.suggestions {
+  z-index: 1060;
+  max-height: 14rem;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0;
+  margin: 0.15rem 0 0;
+}

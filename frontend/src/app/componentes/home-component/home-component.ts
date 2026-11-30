@@ -2,6 +2,8 @@ import { Component, HostListener, computed, inject, signal } from '@angular/core
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, filter, interval, of, switchMap } from 'rxjs';
 import { Folder } from '../../models/folder.model';
 import { ExplorerPreferencesService } from '../../services/explorer-preferences.service';
 import { FolderService } from '../../services/folder.service';
@@ -11,6 +13,9 @@ import { AlertaService } from '../alerts/alert-component';
 import { ColorPickerComponent } from '../color-picker-component/color-picker-component';
 import { ExplorerToolbarComponent } from '../explorer-toolbar-component/explorer-toolbar-component';
 import { NavbarComponent } from '../navbar-component/navbar-component';
+
+/** Cada cuánto se consulta la lista de carpetas para reflejar invitaciones nuevas. */
+const REFRESH_MS = 8000;
 
 @Component({
   selector: 'app-home',
@@ -37,6 +42,21 @@ export class HomeComponent {
     return sortByKey(matches, this.prefs.homeSort(), (f) => f.name, (f) => f.createdAt);
   });
 
+  /** Secciones de la vista: carpetas propias y compartidas conmigo (las compartidas solo si existen). */
+  readonly sections = computed(() => {
+    const own = this.filteredFolders().filter((f) => f.access === 'OWNER');
+    const shared = this.filteredFolders().filter((f) => f.access !== 'OWNER');
+    const result: { key: string; title: string; icon: string; empty: string; folders: Folder[] }[] = [];
+    if (own.length > 0 || (shared.length > 0 && !this.search().trim())) {
+      result.push({ key: 'own', title: 'Mis carpetas', icon: 'bi-folder2', folders: own,
+        empty: 'Aún no tienes carpetas propias. Crea una con el botón Nueva Carpeta.' });
+    }
+    if (shared.length > 0) {
+      result.push({ key: 'shared', title: 'Compartidas conmigo', icon: 'bi-people', folders: shared, empty: '' });
+    }
+    return result;
+  });
+
   readonly summary = computed(() => {
     const total = this.folders().length;
     const shown = this.filteredFolders().length;
@@ -55,6 +75,22 @@ export class HomeComponent {
 
   constructor() {
     this.loadFolders();
+
+    // Actualización automática: las carpetas que otros comparten (o dejan de compartir) aparecen sin recargar
+    interval(REFRESH_MS).pipe(
+      filter(() => !document.hidden && !this.modalOpen()),
+      switchMap(() => this.folderService.list().pipe(catchError(() => of(null)))),
+      takeUntilDestroyed()
+    ).subscribe((folders) => {
+      if (folders) this.folders.set(folders);
+    });
+  }
+
+  /** Al volver a la pestaña se actualiza de inmediato, sin esperar al siguiente ciclo. */
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.hidden) return;
+    this.folderService.list().subscribe({ next: (folders) => this.folders.set(folders), error: () => undefined });
   }
 
   onSearch(event: Event): void {

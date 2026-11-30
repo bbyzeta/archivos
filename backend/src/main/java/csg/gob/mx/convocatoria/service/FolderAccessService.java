@@ -18,8 +18,8 @@ import csg.gob.mx.convocatoria.repository.FolderRepository;
 @Service
 public class FolderAccessService {
 
-    /** Carpeta junto con el nivel de acceso que tiene el usuario sobre ella. */
-    public record Accessible(FolderEntity folder, AccessLevel level) {}
+    /** Carpeta, nivel de acceso del usuario y nombre del dueño (se lee dentro de la transacción: la relación es perezosa). */
+    public record Accessible(FolderEntity folder, AccessLevel level, String ownerName) {}
 
     private final FolderRepository folderRepository;
     private final FolderMemberRepository memberRepository;
@@ -34,9 +34,9 @@ public class FolderAccessService {
     public List<Accessible> accessibleTo(String username) {
         List<Accessible> result = new ArrayList<>();
         folderRepository.findByCreatedByUsername(username)
-                .forEach(f -> result.add(new Accessible(f, AccessLevel.OWNER)));
+                .forEach(f -> result.add(new Accessible(f, AccessLevel.OWNER, f.getCreatedBy().getFullName())));
         memberRepository.findByUserUsername(username)
-                .forEach(m -> result.add(new Accessible(m.getFolder(), levelOf(m))));
+                .forEach(m -> result.add(new Accessible(m.getFolder(), levelOf(m), m.getFolder().getCreatedBy().getFullName())));
         result.sort((a, b) -> b.folder().getCreatedAt().compareTo(a.folder().getCreatedAt()));
         return result;
     }
@@ -61,7 +61,7 @@ public class FolderAccessService {
         if (!level.allows(needed)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para esta acción en la carpeta.");
         }
-        return new Accessible(folder, level);
+        return new Accessible(folder, level, folder.getCreatedBy().getFullName());
     }
 
     private static AccessLevel levelOf(FolderMemberEntity member) {

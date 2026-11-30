@@ -53,3 +53,9 @@ export interface FolderMember {
   fullName: string;
   permission: MemberPermission;
 }
+
+/** Usuario sugerido al buscar a quién compartir una carpeta. */
+export interface UserSuggestion {
+  username: string;
+  fullName: string;
+}

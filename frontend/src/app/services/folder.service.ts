@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Folder, FolderDirectory, FolderFile, FolderMember, FolderRequest, MemberPermission } from '../models/folder.model';
+import { Folder, FolderDirectory, FolderFile, FolderMember, FolderRequest, MemberPermission, UserSuggestion } from '../models/folder.model';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -79,6 +79,11 @@ export class FolderService {
 
   listMembers(folderId: string): Observable<FolderMember[]> {
     return this.http.get<FolderMember[]>(`${this.url}/${folderId}/members`);
+  }
+
+  /** Usuarios activos que coinciden con el texto, excluyendo al dueño y a quienes ya tienen acceso. */
+  searchCandidates(folderId: string, query: string): Observable<UserSuggestion[]> {
+    return this.http.get<UserSuggestion[]>(`${this.url}/${folderId}/members/candidates`, { params: { q: query } });
   }
 
   addMember(folderId: string, username: string, permission: MemberPermission): Observable<FolderMember> {
