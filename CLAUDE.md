@@ -24,6 +24,7 @@
 1. `users`: `id` (UUID PK), `username` (UNIQUE), `password_hash`, `full_name`, `role`, `active`, `created_at`.
 2. `folders`: `id` (UUID PK), `public_slug` (UNIQUE), `name`, `disk_path` (bajo la ruta base configurable `app.storage.base-path`, p. ej. `/var/data/uploads`, o ruta local en dev), `created_by` (FK a `users`), `created_at`.
 3. `folder_files`: `id` (UUID PK), `folder_id` (FK a `folders`, ON DELETE CASCADE), `filename`, `relative_path`, `mime_type`, `size_bytes`, `uploaded_at`. Índice por `folder_id` y restricción UNIQUE (`folder_id`, `relative_path`, `filename`).
+4. `folder_members` (V5): `folder_id` (FK CASCADE), `user_id` (FK CASCADE), `permission` (`VIEW`/`EDIT`), UNIQUE (`folder_id`, `user_id`). **Cada usuario tiene su propio espacio**: solo ve las carpetas que creó (`created_by`, nivel OWNER) y las que el dueño le comparte. Niveles: VIEW (ver/descargar), EDIT (+ subir, crear/renombrar/borrar archivos y subcarpetas, colores de subcarpetas), OWNER (+ renombrar/borrar/colorear la carpeta raíz y gestionar invitados). El rol `ADMIN` solo gestiona usuarios; no ve carpetas ajenas. Sin acceso responde 404; con acceso insuficiente, 403 (`FolderAccessService`).
 
 ## Contrato de endpoints (backend)
 **Públicos (`permitAll`)**
@@ -36,6 +37,7 @@
 - `POST /api/admin/folders`
 - `GET /api/admin/folders/{id}`
 - `POST /api/admin/folders/{id}/files` — `MultipartFile` + `relativePath`, sanitizado contra Path Traversal con `Path.normalize()` (el resultado debe seguir dentro del `disk_path` de la carpeta).
+- `GET|POST /api/admin/folders/{id}/members`, `PATCH|DELETE /api/admin/folders/{id}/members/{memberId}` — compartir por nombre de usuario (`{username, permission}`); solo el dueño; un invitado puede quitarse a sí mismo. `FolderResponse` incluye `access` y `ownerName`.
 
 Las URLs públicas se arman dinámicamente con la variable de entorno `APP_BASE_URL` (IP o dominio). Secretos (BD, JWT) también por variables de entorno.
 

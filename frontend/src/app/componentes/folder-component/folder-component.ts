@@ -4,7 +4,7 @@ import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, forkJoin, from, map, mergeMap, tap } from 'rxjs';
-import { Folder, FolderDirectory, FolderFile } from '../../models/folder.model';
+import { Folder, FolderDirectory, FolderFile, FolderMember, MemberPermission } from '../../models/folder.model';
 import { ExplorerPreferencesService } from '../../services/explorer-preferences.service';
 import { FolderService } from '../../services/folder.service';
 import { AlertaService } from '../alerts/alert-component';
@@ -68,6 +68,10 @@ export class FolderComponent {
   readonly folder = signal<Folder | null>(null);
   readonly files = signal<FolderFile[]>([]);
   readonly loading = signal(true);
+
+  /** El dueño y los invitados con permiso EDIT pueden modificar el contenido; los de solo lectura no. */
+  readonly canEdit = computed(() => this.folder()?.access !== 'VIEW');
+  readonly isOwner = computed(() => this.folder()?.access === 'OWNER');
   readonly dragging = signal(false);
   readonly uploads = signal<UploadItem[]>([]);
   readonly copiedKey = signal<string | null>(null);
@@ -365,6 +369,66 @@ export class FolderComponent {
   }
 
   // ---------- color ----------
+
+  // ---------- compartir con otros usuarios (solo el dueño) ----------
+
+  readonly shareOpen = signal(false);
+  readonly members = signal<FolderMember[]>([]);
+  readonly sharing = signal(false);
+  readonly shareForm = this.fb.nonNullable.group({
+    username: ['', [Validators.required, Validators.maxLength(100)]],
+    permission: ['VIEW' as MemberPermission]
+  });
+
+  openShare(): void {
+    this.shareForm.reset({ username: '', permission: 'VIEW' });
+    this.members.set([]);
+    this.shareOpen.set(true);
+    this.folderService.listMembers(this.folderId).subscribe({
+      next: (list) => this.members.set(list),
+      error: () => this.alertService.mostrarAlertaError('No se pudo cargar la lista de personas con acceso.')
+    });
+  }
+
+  closeShare(): void {
+    this.shareOpen.set(false);
+  }
+
+  addMember(): void {
+    if (this.shareForm.invalid) {
+      this.shareForm.markAllAsTouched();
+      return;
+    }
+    const { username, permission } = this.shareForm.getRawValue();
+    this.sharing.set(true);
+    this.folderService.addMember(this.folderId, username.trim(), permission).subscribe({
+      next: (member) => {
+        this.members.update((list) => [...list, member]);
+        this.shareForm.patchValue({ username: '' });
+        this.shareForm.markAsUntouched();
+        this.sharing.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.sharing.set(false);
+        this.alertService.mostrarAlertaError(err.error?.message ?? 'No se pudo compartir la carpeta.');
+      }
+    });
+  }
+
+  changeMemberPermission(member: FolderMember, event: Event): void {
+    const permission = (event.target as HTMLSelectElement).value as MemberPermission;
+    this.folderService.updateMember(this.folderId, member.id, permission).subscribe({
+      next: (saved) => this.members.update((list) => list.map((m) => (m.id === saved.id ? saved : m))),
+      error: () => this.alertService.mostrarAlertaError('No se pudo cambiar el permiso.')
+    });
+  }
+
+  removeMember(member: FolderMember): void {
+    this.folderService.removeMember(this.folderId, member.id).subscribe({
+      next: () => this.members.update((list) => list.filter((m) => m.id !== member.id)),
+      error: () => this.alertService.mostrarAlertaError('No se pudo quitar el acceso.')
+    });
+  }
 
   setRootColor(color: string | null): void {
     this.folderService.setColor(this.folderId, color).subscribe({

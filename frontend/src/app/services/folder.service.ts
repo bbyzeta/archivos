@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Folder, FolderDirectory, FolderFile, FolderRequest } from '../models/folder.model';
+import { Folder, FolderDirectory, FolderFile, FolderMember, FolderRequest, MemberPermission } from '../models/folder.model';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -73,5 +73,23 @@ export class FolderService {
 
   deleteFile(folderId: string, fileId: string): Observable<void> {
     return this.http.delete<void>(`${this.url}/${folderId}/files/${fileId}`);
+  }
+
+  // ---------- Compartir la carpeta con otros usuarios ----------
+
+  listMembers(folderId: string): Observable<FolderMember[]> {
+    return this.http.get<FolderMember[]>(`${this.url}/${folderId}/members`);
+  }
+
+  addMember(folderId: string, username: string, permission: MemberPermission): Observable<FolderMember> {
+    return this.http.post<FolderMember>(`${this.url}/${folderId}/members`, { username, permission });
+  }
+
+  updateMember(folderId: string, memberId: string, permission: MemberPermission): Observable<FolderMember> {
+    return this.http.patch<FolderMember>(`${this.url}/${folderId}/members/${memberId}`, { permission });
+  }
+
+  removeMember(folderId: string, memberId: string): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${folderId}/members/${memberId}`);
   }
 }

@@ -49,18 +49,25 @@
                   <a [routerLink]="['/folders', folder.id]" class="folder-link stretched-link">{{ folder.name }}</a>
                 </h3>
                 <p class="text-muted small mb-0">{{ folder.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+                @if (folder.access !== 'OWNER') {
+                  <span class="badge text-bg-light border mt-2 text-wrap">
+                    <i class="bi bi-people me-1"></i>De {{ folder.ownerName }} · {{ folder.access === 'EDIT' ? 'Puede editar' : 'Solo ver' }}
+                  </span>
+                }
               </div>
-              <div class="card-actions position-relative d-flex justify-content-end gap-1 px-3 pb-2">
-                <app-color-picker [current]="folder.color" (pick)="setColor(folder, $event)" />
-                <button type="button" class="btn btn-outline-secondary btn-sm" title="Renombrar" aria-label="Renombrar"
-                        (click)="openRename(folder)">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button type="button" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"
-                        (click)="deleteFolder(folder)">
-                  <i class="bi bi-trash"></i>
-                </button>
-              </div>
+              @if (folder.access === 'OWNER') {
+                <div class="card-actions position-relative d-flex justify-content-end gap-1 px-3 pb-2">
+                  <app-color-picker [current]="folder.color" (pick)="setColor(folder, $event)" />
+                  <button type="button" class="btn btn-outline-secondary btn-sm" title="Renombrar" aria-label="Renombrar"
+                          (click)="openRename(folder)">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"
+                          (click)="deleteFolder(folder)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              }
             </div>
           </div>
         }
@@ -83,18 +90,25 @@
                     <a [routerLink]="['/folders', folder.id]" class="folder-link fw-semibold">
                       <i class="bi bi-folder-fill me-2" [style.color]="folder.color ?? defaultColor"></i>{{ folder.name }}
                     </a>
+                    @if (folder.access !== 'OWNER') {
+                      <span class="badge text-bg-light border ms-2">
+                        <i class="bi bi-people me-1"></i>De {{ folder.ownerName }} · {{ folder.access === 'EDIT' ? 'Puede editar' : 'Solo ver' }}
+                      </span>
+                    }
                   </td>
                   <td class="text-nowrap">{{ folder.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td class="text-end text-nowrap">
-                    <app-color-picker class="me-1" [current]="folder.color" (pick)="setColor(folder, $event)" />
-                    <button type="button" class="btn btn-outline-secondary btn-sm me-1" title="Renombrar" aria-label="Renombrar"
-                            (click)="openRename(folder)">
-                      <i class="bi bi-pencil"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"
-                            (click)="deleteFolder(folder)">
-                      <i class="bi bi-trash"></i>
-                    </button>
+                    @if (folder.access === 'OWNER') {
+                      <app-color-picker class="me-1" [current]="folder.color" (pick)="setColor(folder, $event)" />
+                      <button type="button" class="btn btn-outline-secondary btn-sm me-1" title="Renombrar" aria-label="Renombrar"
+                              (click)="openRename(folder)">
+                        <i class="bi bi-pencil"></i>
+                      </button>
+                      <button type="button" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"
+                              (click)="deleteFolder(folder)">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    }
                   </td>
                 </tr>
               }

@@ -15,7 +15,12 @@
         <i class="bi bi-folder-fill me-2" [style.color]="currentFolder.color ?? defaultFolderColor"></i>{{ currentFolder.name }}
       </h2>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <app-color-picker [current]="currentFolder.color" (pick)="setRootColor($event)" />
+        @if (isOwner()) {
+          <app-color-picker [current]="currentFolder.color" (pick)="setRootColor($event)" />
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="openShare()">
+            <i class="bi bi-people me-1"></i>Compartir
+          </button>
+        }
         <button type="button" class="btn btn-outline-secondary btn-sm"
                 (click)="copyLink('folder', publicPageUrl(currentFolder.publicSlug))">
           @if (copiedKey() === 'folder') {
@@ -27,13 +32,17 @@
       </div>
     </div>
 
+@if (!isOwner()) {      <div class="alert alert-light border small py-2">        <i class="bi bi-people me-1"></i>Carpeta de <strong>{{ currentFolder.ownerName }}</strong> compartida contigo ·        {{ canEdit() ? 'Puedes ver y modificar su contenido.' : 'Solo puedes ver y descargar.' }}      </div>    }
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <app-breadcrumb [path]="currentPath()" [rootLabel]="currentFolder.name" (navigate)="openFolder($event)" />
+      @if (canEdit()) {
       <button type="button" class="btn btn-outline-secondary btn-sm" (click)="openNewFolder()">
         <i class="bi bi-folder-plus me-1"></i>Nueva carpeta
       </button>
+      }
     </div>
 
+    @if (canEdit()) {
     <!-- Zona de subida -->
     <div class="drop-zone text-center rounded p-4 mb-3" [class.dragging]="dragging()"
          (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)">
@@ -51,6 +60,7 @@
       <input #fileInput type="file" multiple hidden (change)="onFilesSelected($event)">
       <input #folderInput type="file" webkitdirectory hidden (change)="onFolderSelected($event)">
     </div>
+    }
 
     <!-- Cola de subida -->
     @if (uploads().length > 0) {
@@ -111,7 +121,7 @@
         </div>
       }
 
-      <app-explorer-view [folders]="listing().folders" [files]="listing().files" [view]="prefs.view()" [admin]="true"
+      <app-explorer-view [folders]="listing().folders" [files]="listing().files" [view]="prefs.view()" [admin]="canEdit()"
                          [selected]="selected()" [copiedId]="copiedKey()"
                          (openFolder)="openFolder($event)" (renameFolder)="openRenameDirectory($event)"
                          (deleteFolder)="deleteDirectory($event)" (colorFolder)="setSubfolderColor($event.entry, $event.color)"
@@ -150,6 +160,64 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+}
+
+@if (shareOpen()) {
+  <div class="modal-backdrop fade show"></div>
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" (click)="closeShare()">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Compartir carpeta</h5>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="closeShare()"></button>
+        </div>
+        <div class="modal-body">
+          <form class="row g-2 mb-3" [formGroup]="shareForm" (ngSubmit)="addMember()" autocomplete="off">
+            <div class="col-12 col-sm-6">
+              <input type="text" class="form-control" placeholder="Nombre de usuario" aria-label="Nombre de usuario"
+                     maxlength="100" formControlName="username"
+                     [class.is-invalid]="shareForm.controls.username.invalid && shareForm.controls.username.touched">
+            </div>
+            <div class="col-7 col-sm-3">
+              <select class="form-select" aria-label="Permiso" formControlName="permission">
+                <option value="VIEW">Solo ver</option>
+                <option value="EDIT">Editar</option>
+              </select>
+            </div>
+            <div class="col-5 col-sm-3">
+              <button type="submit" class="btn btn-primary w-100" [disabled]="sharing()">Invitar</button>
+            </div>
+          </form>
+
+          @if (members().length === 0) {
+            <p class="text-muted small mb-0">Solo tú tienes acceso. Invita a otro usuario con su nombre de usuario.</p>
+          } @else {
+            <ul class="list-group">
+              @for (member of members(); track member.id) {
+                <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="text-break">
+                    <div class="fw-semibold">{{ member.fullName }}</div>
+                    <div class="text-muted small">{{ member.username }}</div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <select class="form-select form-select-sm w-auto" aria-label="Permiso"
+                            (change)="changeMemberPermission(member, $event)">
+                      <option value="VIEW" [selected]="member.permission === 'VIEW'">Solo ver</option>
+                      <option value="EDIT" [selected]="member.permission === 'EDIT'">Editar</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-danger btn-sm" title="Quitar acceso"
+                            aria-label="Quitar acceso" (click)="removeMember(member)">
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
     </div>
   </div>
 }

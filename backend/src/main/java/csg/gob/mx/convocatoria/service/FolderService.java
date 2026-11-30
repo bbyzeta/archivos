@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Comparator;
-import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -46,21 +45,6 @@ public class FolderService {
         this.userRepository = userRepository;
         this.storageBasePath = Path.of(storageBasePath).toAbsolutePath().normalize();
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-    }
-
-    @Transactional(readOnly = true)
-    public List<FolderResponse> findAll() {
-        return folderRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .map(this::toResponse)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public FolderResponse findById(UUID id) {
-        return folderRepository.findById(id)
-                .map(this::toResponse)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carpeta no encontrada."));
     }
 
     @Transactional
@@ -147,9 +131,17 @@ public class FolderService {
         }
     }
 
+    /** Las operaciones de este servicio son exclusivas del dueño, por eso responden con acceso OWNER. */
     private FolderResponse toResponse(FolderEntity folder) {
+        return toResponse(folder, AccessLevel.OWNER);
+    }
+
+    /** Respuesta de la carpeta según el nivel de acceso del usuario que consulta. */
+    public FolderResponse toResponse(FolderEntity folder, AccessLevel level) {
+        String ownerName = folder.getCreatedBy() == null ? "" : folder.getCreatedBy().getFullName();
         return new FolderResponse(folder.getId(), folder.getName(), folder.getPublicSlug(),
-                baseUrl + "/api/public/" + folder.getPublicSlug(), folder.getCreatedAt(), folder.getColor());
+                baseUrl + "/api/public/" + folder.getPublicSlug(), folder.getCreatedAt(), folder.getColor(),
+                level.name(), ownerName);
     }
 
     private String generateSlug() {

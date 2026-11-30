@@ -10,6 +10,10 @@ export interface Folder {
   createdAt: string;
   /** Color hexadecimal #RRGGBB para identificar la carpeta; null = color por defecto. */
   color: string | null;
+  /** Permiso de quien consulta: OWNER (dueño), EDIT (puede modificar) o VIEW (solo ver). */
+  access: FolderAccess;
+  /** Nombre completo del dueño de la carpeta. */
+  ownerName: string;
 }
 
 export interface FolderFile {
@@ -34,4 +38,18 @@ export interface PublicFolder {
   color: string | null;
   files: FolderFile[];
   directories: FolderDirectory[];
+}
+
+export type FolderAccess = 'OWNER' | 'EDIT' | 'VIEW';
+
+/** Permiso que se puede conceder a un invitado. */
+export type MemberPermission = 'VIEW' | 'EDIT';
+
+/** Usuario con quien se comparte una carpeta. */
+export interface FolderMember {
+  id: string;
+  userId: string;
+  username: string;
+  fullName: string;
+  permission: MemberPermission;
 }

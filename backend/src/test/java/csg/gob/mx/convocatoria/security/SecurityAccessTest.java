@@ -46,6 +46,8 @@ import csg.gob.mx.convocatoria.repository.UserRepository;
 import csg.gob.mx.convocatoria.service.FolderDirectoryService;
 import csg.gob.mx.convocatoria.service.FolderFileService;
 import csg.gob.mx.convocatoria.service.FolderFileService.PublicFile;
+import csg.gob.mx.convocatoria.service.FolderAccessService;
+import csg.gob.mx.convocatoria.service.FolderMemberService;
 import csg.gob.mx.convocatoria.service.FolderService;
 import csg.gob.mx.convocatoria.service.UserService;
 
@@ -78,6 +80,10 @@ class SecurityAccessTest {
     FolderDirectoryService folderDirectoryService;
     @MockitoBean
     UserService userService;
+    @MockitoBean
+    FolderAccessService accessService;
+    @MockitoBean
+    FolderMemberService memberService;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -149,7 +155,7 @@ class SecurityAccessTest {
 
     @Test
     void unUsuarioNormalPuedeUsarCarpetasYArchivos() throws Exception {
-        when(folderService.findAll()).thenReturn(List.of());
+        when(accessService.accessibleTo(any())).thenReturn(List.of());
 
         mvc.perform(get("/api/admin/folders").header("Authorization", bearer("ana"))).andExpect(status().isOk());
         mvc.perform(get("/api/admin/folders/" + UUID.randomUUID() + "/files").header("Authorization", bearer("ana")))
@@ -376,7 +382,7 @@ class SecurityAccessTest {
         when(userDetailsService.loadUserByUsername("ana")).thenReturn(
                 new AppUserDetails("ana", encoder.encode(PASSWORD), true,
                         List.of(new SimpleGrantedAuthority("ROLE_USER")), Instant.now().minusSeconds(3600)));
-        when(folderService.findAll()).thenReturn(List.of());
+        when(accessService.accessibleTo(any())).thenReturn(List.of());
 
         mvc.perform(get("/api/admin/folders").header("Authorization", bearer("ana"))).andExpect(status().isOk());
     }
@@ -386,7 +392,7 @@ class SecurityAccessTest {
         when(userDetailsService.loadUserByUsername("ana")).thenReturn(
                 new AppUserDetails("ana", encoder.encode(PASSWORD), true,
                         List.of(new SimpleGrantedAuthority("ROLE_USER")), null));
-        when(folderService.findAll()).thenReturn(List.of());
+        when(accessService.accessibleTo(any())).thenReturn(List.of());
 
         mvc.perform(get("/api/admin/folders").header("Authorization", bearer("ana"))).andExpect(status().isOk());
     }
