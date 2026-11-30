@@ -54,13 +54,16 @@
                 </td>
               }
               <td class="text-break">
-                <i class="bi {{ fileIcon(file) }} file-icon me-2"></i>@if (showPath() && file.relativePath) { <span class="text-muted">{{ file.relativePath }}/</span> }{{ file.filename }}
+                <a class="name-link text-decoration-none" [href]="file.publicUrl" target="_blank" rel="noopener"
+                   [title]="isPreviewable(file) ? 'Abrir ' + file.filename : 'Descargar ' + file.filename">
+                  <i class="bi {{ fileIcon(file) }} file-icon me-2"></i>@if (showPath() && file.relativePath) { <span class="text-muted">{{ file.relativePath }}/</span> }{{ file.filename }}
+                </a>
               </td>
               <td>{{ fileType(file) }}</td>
               <td class="text-nowrap">{{ formatSize(file.sizeBytes) }}</td>
               <td class="text-nowrap">{{ file.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
               <td class="text-end text-nowrap">
-                @if (!admin() && isPreviewable(file)) {
+                @if (isPreviewable(file)) {
                   <a class="btn btn-outline-secondary btn-sm me-1" [href]="file.publicUrl" target="_blank" rel="noopener"
                      title="Ver" aria-label="Ver">
                     <i class="bi bi-eye"></i>
@@ -129,14 +132,15 @@
               <input type="checkbox" class="form-check-input select-box" [attr.aria-label]="'Seleccionar ' + file.filename"
                      [checked]="selected().has(file.id)" (change)="toggleSelect.emit(file.id)">
             }
-            <div class="item-main">
+            <a class="item-main text-decoration-none" [href]="file.publicUrl" target="_blank" rel="noopener"
+               [title]="isPreviewable(file) ? 'Abrir ' + file.filename : 'Descargar ' + file.filename">
               <i class="bi {{ fileIcon(file) }} item-icon file-icon"></i>
               <span class="item-name" [title]="file.filename">{{ file.filename }}</span>
               @if (showPath() && file.relativePath) { <span class="item-meta text-break">{{ file.relativePath }}/</span> }
               <span class="item-meta">{{ formatSize(file.sizeBytes) }} · {{ file.uploadedAt | date: 'dd/MM/yyyy' }}</span>
-            </div>
+            </a>
             <div class="item-actions">
-              @if (!admin() && isPreviewable(file)) {
+              @if (isPreviewable(file)) {
                 <a class="btn btn-outline-secondary btn-sm" [href]="file.publicUrl" target="_blank" rel="noopener"
                    title="Ver" aria-label="Ver"><i class="bi bi-eye"></i></a>
               }
