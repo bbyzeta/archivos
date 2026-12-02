@@ -59,6 +59,14 @@ export class HomeComponent {
     return result;
   });
 
+  /** Carpetas del dispositivo vinculadas, con el mismo buscador y orden que el resto de las carpetas. */
+  readonly localSpaces = computed(() => {
+    const term = this.normalize(this.search());
+    const spaces = this.local.spaces();
+    const matches = term ? spaces.filter((s) => this.normalize(s.name).includes(term)) : spaces;
+    return sortByKey(matches, this.prefs.homeSort(), (s) => s.name, () => '');
+  });
+
   readonly summary = computed(() => {
     const total = this.folders().length;
     const shown = this.filteredFolders().length;

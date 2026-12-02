@@ -45,7 +45,7 @@ Las URLs públicas se arman dinámicamente con la variable de entorno `APP_BASE_
 - `/login` — pública. Tras iniciar sesión redirige a `/home`.
 - `/home` — `authGuard`. Cuadrícula/listado de carpetas + modal "Nueva Carpeta".
 - `/folders/:id` — `authGuard`. Cola de subida Drag & Drop con 3 archivos concurrentes en paralelo + tabla de archivos con link público y botón "Copiar link".
-- `/local` — `authGuard`. Espacio local: explorador de una carpeta del dispositivo vinculada con la File System Access API (Chrome/Edge, HTTPS o localhost). Solo frontend (`LocalSpaceService`): crear, subir, renombrar y eliminar se aplican directamente en el disco; el vínculo se guarda en IndexedDB por usuario y el navegador pide confirmar el permiso al reabrir el sitio. Los archivos nunca pasan por el servidor.
+- `/local` — `authGuard`. Espacio local: explorador de una o varias carpetas del dispositivo vinculadas (`?space=<id>&path=`) con la File System Access API (Chrome/Edge, HTTPS o localhost). Solo frontend (`LocalSpaceService`): crear, subir, renombrar y eliminar se aplican directamente en el disco; los vínculos se guardan en IndexedDB por usuario y el navegador pide confirmar el permiso al reabrir el sitio. Los archivos nunca pasan por el servidor.
 - Navbar con botón "Cerrar sesión". Interceptor HTTP que añade el Bearer y hace auto-logout ante respuestas `401`.
 
 ## Reglas de consistencia

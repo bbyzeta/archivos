@@ -1,17 +1,35 @@
 <app-navbar />
 
 <main class="container py-4">
-  <a routerLink="/home" class="back-link small text-decoration-none">
-    <i class="bi bi-arrow-left me-1"></i>Volver a mis carpetas
-  </a>
+  @if (spaceId()) {
+    <a routerLink="/local" class="back-link small text-decoration-none">
+      <i class="bi bi-arrow-left me-1"></i>Volver a carpetas locales
+    </a>
+  } @else {
+    <a routerLink="/home" class="back-link small text-decoration-none">
+      <i class="bi bi-arrow-left me-1"></i>Volver a mis carpetas
+    </a>
+  }
 
   <div class="page-header mt-2">
-    <h2 class="h4 page-title mb-0"><i class="bi bi-hdd me-2"></i>Espacio local</h2>
-    @if (local.status() === 'ready') {
-      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="unlink()">
-        <i class="bi bi-x-circle me-1"></i>Desvincular carpeta
-      </button>
-    }
+    <h2 class="h4 page-title mb-0">
+      <i class="bi bi-hdd me-2"></i>Espacio local
+      @if (space(); as current) { <span class="text-muted fs-6">· {{ current.name }}</span> }
+    </h2>
+    <div class="d-flex flex-wrap gap-2">
+      @if (space(); as current) {
+        <a routerLink="/local" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-hdd-stack me-1"></i>Todas las carpetas
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="unlink(current.id)">
+          <i class="bi bi-x-circle me-1"></i>Desvincular
+        </button>
+      } @else if (local.supported) {
+        <button type="button" class="btn btn-primary btn-sm" (click)="link()">
+          <i class="bi bi-plus-lg me-1"></i>Vincular carpeta
+        </button>
+      }
+    </div>
   </div>
 
   @if (!local.supported) {
@@ -24,36 +42,84 @@
     <div class="empty-state">
       <div class="spinner-border spinner-border-sm me-2" role="status"></div>Cargando...
     </div>
-  } @else if (local.status() === 'unlinked') {
-    <div class="empty-state">
-      <i class="bi bi-hdd empty-icon"></i>
-      <div class="fw-semibold">Vincula una carpeta de tu dispositivo</div>
-      <div class="small mb-3">
-        Podrás verla aquí como cualquier otra carpeta. Lo que crees, renombres o elimines en este espacio
-        también se hará en tu dispositivo. Los archivos no se suben al servidor.
+  } @else if (!spaceId()) {
+    <!-- Lista de carpetas del dispositivo vinculadas -->
+    @if (local.spaces().length === 0) {
+      <div class="empty-state">
+        <i class="bi bi-hdd empty-icon"></i>
+        <div class="fw-semibold">Vincula una carpeta de tu dispositivo</div>
+        <div class="small mb-3">
+          Podrás verla aquí como cualquier otra carpeta. Lo que crees, renombres o elimines en este espacio
+          también se hará en tu dispositivo. Los archivos no se suben al servidor. Puedes vincular varias carpetas.
+        </div>
+        <div class="alert alert-light border small text-start d-inline-block mb-3">
+          <i class="bi bi-info-circle me-1"></i>Por seguridad, Chrome y Edge no permiten elegir carpetas del sistema como
+          <strong>Documentos, Escritorio, Descargas</strong>, tu carpeta de usuario o un disco completo.
+          Crea una carpeta nueva (por ejemplo <em>Mi espacio</em>) o elige una <strong>subcarpeta</strong> dentro de ellas.
+        </div>
+        <div>
+          <button type="button" class="btn btn-primary" (click)="link()">
+            <i class="bi bi-folder-symlink me-2"></i>Elegir carpeta del dispositivo
+          </button>
+        </div>
       </div>
-      <button type="button" class="btn btn-primary" (click)="link()">
-        <i class="bi bi-folder-symlink me-2"></i>Elegir carpeta del dispositivo
-      </button>
+    } @else {
+      <div class="text-muted small mb-2">
+        {{ local.spaces().length }} {{ local.spaces().length === 1 ? 'carpeta vinculada' : 'carpetas vinculadas' }}
+      </div>
+      <div class="surface">
+        <ul class="list-group list-group-flush">
+          @for (item of local.spaces(); track item.id) {
+            <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="text-break">
+                <i class="bi bi-hdd-fill me-2 entry-icon"></i><span class="fw-semibold">{{ item.name }}</span>
+                @if (item.status === 'needs-permission') {
+                  <span class="badge text-bg-light border ms-2">Falta confirmar acceso</span>
+                }
+              </div>
+              <div class="d-flex gap-2">
+                @if (item.status === 'needs-permission') {
+                  <button type="button" class="btn btn-primary btn-sm" (click)="grantAccess(item.id)">
+                    <i class="bi bi-unlock me-1"></i>Permitir acceso
+                  </button>
+                } @else {
+                  <a class="btn btn-primary btn-sm" routerLink="/local" [queryParams]="{ space: item.id }">
+                    <i class="bi bi-folder2-open me-1"></i>Abrir
+                  </a>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" title="Desvincular"
+                        aria-label="Desvincular" (click)="unlink(item.id)">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  } @else if (!space()) {
+    <div class="empty-state">
+      <i class="bi bi-question-circle empty-icon"></i>
+      <div class="fw-semibold">Esa carpeta ya no está vinculada</div>
+      <a routerLink="/local" class="btn btn-outline-secondary btn-sm mt-2">Ver mis carpetas</a>
     </div>
-  } @else if (local.status() === 'needs-permission') {
+  } @else if (space()!.status === 'needs-permission') {
     <div class="empty-state">
       <i class="bi bi-shield-lock empty-icon"></i>
-      <div class="fw-semibold">Carpeta vinculada: {{ local.rootName() }}</div>
+      <div class="fw-semibold">Carpeta vinculada: {{ space()!.name }}</div>
       <div class="small mb-3">El navegador pide que confirmes el acceso cada vez que abres el sitio.</div>
-      <button type="button" class="btn btn-primary me-2" (click)="grantAccess()">
+      <button type="button" class="btn btn-primary" (click)="grantAccess(spaceId())">
         <i class="bi bi-unlock me-2"></i>Permitir acceso
       </button>
-      <button type="button" class="btn btn-outline-secondary" (click)="link()">Elegir otra carpeta</button>
     </div>
   } @else {
     <div class="alert alert-light border small py-2">
-      <i class="bi bi-info-circle me-1"></i>Estás viendo <strong>{{ local.rootName() }}</strong> de tu dispositivo.
+      <i class="bi bi-info-circle me-1"></i>Estás viendo <strong>{{ space()!.name }}</strong> de tu dispositivo.
       Crear, renombrar o eliminar aquí lo hace también en tu dispositivo.
     </div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-      <app-breadcrumb [path]="currentPath()" [rootLabel]="local.rootName()" (navigate)="openFolder($event)" />
+      <app-breadcrumb [path]="currentPath()" [rootLabel]="space()!.name" (navigate)="openFolder($event)" />
       <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="busy()" (click)="openCreate()">
         <i class="bi bi-folder-plus me-1"></i>Nueva carpeta
       </button>

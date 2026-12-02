@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -31,6 +31,12 @@ export class LocalSpaceComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
+
+  /** Espacio que se está viendo (query param `space`); vacío = lista de espacios vinculados. */
+  readonly spaceId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('space') ?? '')),
+    { initialValue: this.route.snapshot.queryParamMap.get('space') ?? '' });
+  readonly space = computed(() => this.local.spaces().find((s) => s.id === this.spaceId()));
 
   readonly currentPath = toSignal(
     this.route.queryParamMap.pipe(map((params) => params.get('path') ?? '')),
@@ -75,51 +81,60 @@ export class LocalSpaceComponent {
   constructor() {
     void this.init();
 
+    // Al cambiar de espacio o de subcarpeta (o cuando se concede el permiso) se vuelve a leer el disco
+    effect(() => {
+      const id = this.spaceId();
+      const path = this.currentPath();
+      const ready = this.space()?.status === 'ready';
+      untracked(() => {
+        this.entries.set([]);
+        if (id && ready) void this.reload();
+      });
+    });
+
     // Los cambios hechos fuera de la aplicación (en el explorador de archivos del sistema) se reflejan solos
     interval(REFRESH_MS).pipe(
-      filter(() => !document.hidden && this.local.status() === 'ready' && !this.busy() && !this.nameModal()),
+      filter(() => !document.hidden && this.space()?.status === 'ready' && !this.busy() && !this.nameModal()),
       takeUntilDestroyed()
     ).subscribe(() => void this.reload(true));
   }
 
   private async init(): Promise<void> {
     await this.local.restore();
-    if (this.local.status() === 'ready') await this.reload();
     this.loading.set(false);
   }
 
   // ---------- vínculo ----------
 
+  /** Vincula otra carpeta del dispositivo y la abre. */
   async link(): Promise<void> {
     try {
-      if (await this.local.link()) {
-        this.openFolder('');
-        await this.reload();
-      }
+      const id = await this.local.link();
+      if (id) this.router.navigate([], { relativeTo: this.route, queryParams: { space: id, path: null } });
     } catch (e) {
       this.showError(e);
     }
   }
 
-  async grantAccess(): Promise<void> {
-    if (await this.local.grantAccess()) await this.reload();
+  async grantAccess(id: string): Promise<void> {
+    await this.local.grantAccess(id);
   }
 
-  async unlink(): Promise<void> {
+  async unlink(id: string): Promise<void> {
+    const name = this.local.space(id)?.name ?? '';
     const confirmed = await this.alerts.confirmarAccion(
       '¿Desvincular carpeta?',
-      'Solo se quita el vínculo con esta aplicación. No se borra nada de tu dispositivo.',
+      `Se quita "${name}" de esta aplicación. No se borra nada de tu dispositivo.`,
       'Sí, desvincular');
     if (!confirmed) return;
-    await this.local.unlink();
-    this.entries.set([]);
-    this.openFolder('');
+    await this.local.unlink(id);
+    if (this.spaceId() === id) this.router.navigate([], { relativeTo: this.route, queryParams: { space: null, path: null } });
   }
 
   // ---------- navegación ----------
 
   openFolder(path: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { path: path || null } }).then(() => void this.reload());
+    this.router.navigate([], { relativeTo: this.route, queryParams: { space: this.spaceId(), path: path || null } });
   }
 
   sortBy(key: SortKey): void {
@@ -149,7 +164,7 @@ export class LocalSpaceComponent {
     // La pestaña se abre de inmediato (dentro del clic) para que el bloqueador de ventanas no la impida
     const tab = isPreviewable(entry) ? window.open('', '_blank') : null;
     try {
-      const file = await this.local.getFile(this.currentPath(), entry.name);
+      const file = await this.local.getFile(this.spaceId(), this.currentPath(), entry.name);
       const url = URL.createObjectURL(file);
       if (tab) {
         tab.location.href = url;
@@ -197,9 +212,9 @@ export class LocalSpaceComponent {
     const name = this.nameForm.controls.name.value;
     await this.run(async () => {
       if (modal.mode === 'create') {
-        await this.local.createFolder(this.currentPath(), name);
+        await this.local.createFolder(this.spaceId(), this.currentPath(), name);
       } else {
-        await this.local.rename(this.currentPath(), modal.entry, name);
+        await this.local.rename(this.spaceId(), this.currentPath(), modal.entry, name);
       }
       this.nameModal.set(null);
     }, modal.mode === 'create' ? 'No se pudo crear la carpeta.' : 'No se pudo renombrar.');
@@ -219,7 +234,7 @@ export class LocalSpaceComponent {
       `Se eliminará ${what} de tu dispositivo. Esta acción no se puede deshacer.`,
       'Sí, eliminar');
     if (!confirmed) return;
-    await this.run(() => this.local.remove(this.currentPath(), entry), 'No se pudo eliminar.');
+    await this.run(() => this.local.remove(this.spaceId(), this.currentPath(), entry), 'No se pudo eliminar.');
   }
 
   onFilesSelected(event: Event): void {
@@ -250,7 +265,7 @@ export class LocalSpaceComponent {
       const failed: string[] = [];
       for (const file of files) {
         try {
-          await this.local.upload(this.currentPath(), file);
+          await this.local.upload(this.spaceId(), this.currentPath(), file);
         } catch (e) {
           failed.push(e instanceof LocalSpaceError ? e.message : `No se pudo guardar "${file.name}".`);
         }
@@ -275,13 +290,16 @@ export class LocalSpaceComponent {
 
   /** Relee el disco. Si la carpeta actual ya no existe (se borró fuera de la aplicación), vuelve a la raíz. */
   private async reload(silent = false): Promise<void> {
-    if (this.local.status() !== 'ready') return;
+    const id = this.spaceId();
+    const path = this.currentPath();
+    if (!id || this.space()?.status !== 'ready') return;
     try {
-      this.entries.set(await this.local.list(this.currentPath()));
+      const entries = await this.local.list(id, path);
+      if (id === this.spaceId() && path === this.currentPath()) this.entries.set(entries);
     } catch {
-      if (this.currentPath()) {
-        this.router.navigate([], { relativeTo: this.route, queryParams: { path: null } });
-        this.entries.set(await this.local.list('').catch(() => []));
+      if (path) {
+        // La subcarpeta ya no existe (se borró fuera de la aplicación): se vuelve a la raíz del espacio
+        this.router.navigate([], { relativeTo: this.route, queryParams: { space: id, path: null } });
       } else if (!silent) {
         this.alerts.mostrarAlertaError('No se pudo leer la carpeta del dispositivo.');
       }

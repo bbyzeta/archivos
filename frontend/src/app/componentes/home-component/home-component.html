@@ -122,36 +122,76 @@
     }
   }
 
-  <!-- Espacio local: carpeta del dispositivo; los cambios se aplican directamente en el disco -->
+  <!-- Espacio local: carpetas del dispositivo; los cambios se aplican directamente en el disco -->
   <section class="mb-4">
     <h3 class="h6 section-title d-flex align-items-center gap-2 mb-3">
       <i class="bi bi-hdd"></i>Espacio local
+      <span class="badge text-bg-light border">{{ localSpaces().length }}</span>
+      <a routerLink="/local" class="btn btn-outline-secondary btn-sm ms-auto">
+        <i class="bi bi-hdd-stack me-1"></i>Administrar carpetas
+      </a>
     </h3>
-    <div class="row g-3">
-      <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-        <div class="item-card h-100 position-relative">
-          <div class="card-body-main">
-            <i class="bi bi-hdd-fill folder-icon"></i>
-            <h3 class="h6 mt-2 mb-1 text-break">
-              <a routerLink="/local" class="folder-link stretched-link">
-                {{ local.status() === 'unlinked' ? 'Carpeta del dispositivo' : local.rootName() }}
-              </a>
-            </h3>
-            <p class="text-muted small mb-0">
-              @if (!local.supported) {
-                No disponible en este navegador
-              } @else if (local.status() === 'unlinked') {
-                Sin vincular · Elige una carpeta
-              } @else if (local.status() === 'needs-permission') {
-                Vinculada · Falta confirmar acceso
-              } @else {
-                Vinculada · Cambios directos en tu dispositivo
-              }
-            </p>
+
+    @if (!local.supported) {
+      <p class="text-muted small">Tu navegador no permite vincular carpetas del dispositivo (usa Chrome o Edge).</p>
+    } @else if (local.spaces().length === 0) {
+      <p class="text-muted small">
+        Aún no has vinculado carpetas de tu dispositivo.
+        <a routerLink="/local">Vincular una carpeta</a>
+      </p>
+    } @else if (localSpaces().length === 0) {
+      <p class="text-muted small">No hay carpetas locales que coincidan con la búsqueda.</p>
+    } @else if (prefs.view() === 'grid') {
+      <div class="row g-3">
+        @for (space of localSpaces(); track space.id) {
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+            <div class="item-card h-100 position-relative">
+              <div class="card-body-main">
+                <i class="bi bi-hdd-fill folder-icon" style="color: var(--csg-green)"></i>
+                <h3 class="h6 mt-2 mb-1 text-break">
+                  <a routerLink="/local" [queryParams]="{ space: space.id }" class="folder-link stretched-link">{{ space.name }}</a>
+                </h3>
+                <p class="text-muted small mb-0">
+                  {{ space.status === 'ready' ? 'Vinculada · Cambios directos en tu dispositivo' : 'Vinculada · Falta confirmar acceso' }}
+                </p>
+              </div>
+            </div>
           </div>
+        }
+      </div>
+    } @else {
+      <div class="surface">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (space of localSpaces(); track space.id) {
+                <tr>
+                  <td class="text-break">
+                    <a routerLink="/local" [queryParams]="{ space: space.id }" class="folder-link fw-semibold">
+                      <i class="bi bi-hdd-fill me-2" style="color: var(--csg-green)"></i>{{ space.name }}
+                    </a>
+                  </td>
+                  <td class="text-nowrap">
+                    {{ space.status === 'ready' ? 'Vinculada' : 'Falta confirmar acceso' }}
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <a class="btn btn-outline-secondary btn-sm" routerLink="/local" [queryParams]="{ space: space.id }"
+                       title="Abrir" aria-label="Abrir"><i class="bi bi-folder2-open"></i></a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
-    </div>
+    }
   </section>
 </main>
 
