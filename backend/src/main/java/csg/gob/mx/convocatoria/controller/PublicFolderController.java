@@ -6,6 +6,7 @@ import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.AntPathMatcher;
@@ -50,15 +51,30 @@ public class PublicFolderController {
 
         PublicFile file = folderFileService.getPublicFile(slug, fullPath);
 
-        String mime = file.mimeType();
-        boolean inline = !download && (mime.equals("application/pdf")
-                || INLINE_PREFIXES.stream().anyMatch(mime::startsWith));
+        MediaType mediaType = safeMediaType(file.mimeType());
+        String mime = mediaType.toString();
+        // SVG puede contener scripts: nunca se muestra en línea, siempre se descarga
+        boolean isPdf = mime.equals("application/pdf");
+        boolean inline = !download && !mime.startsWith("image/svg")
+                && (isPdf || INLINE_PREFIXES.stream().anyMatch(mime::startsWith));
         ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
                 .filename(file.filename(), StandardCharsets.UTF_8).build();
 
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .contentType(MediaType.parseMediaType(mime))
-                .body(file.resource());
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(mediaType);
+        // Lo que se muestra en línea no puede ejecutar scripts ni acceder al origen de la aplicación
+        if (!isPdf) response.header("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'");
+        return response.body(file.resource());
+    }
+
+    /** El tipo lo declara quien sube el archivo: si no es un tipo válido se sirve como binario genérico. */
+    static MediaType safeMediaType(String mime) {
+        try {
+            return MediaType.parseMediaType(mime);
+        } catch (InvalidMediaTypeException e) {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
     }
 }

@@ -53,7 +53,9 @@ export class LoginComponent {
         this.submitting.set(false);
         const msg = err.status === 0
           ? 'No se pudo conectar con el servidor.'
-          : 'Usuario o contraseña incorrectos.';
+          : err.status === 429
+            ? (err.error?.message ?? 'Demasiados intentos fallidos. Intenta de nuevo más tarde.')
+            : 'Usuario o contraseña incorrectos.';
         this.alertService.mostrarAlerta('¡Atención!', msg, 'warning', 'Aceptar', '#13322b');
       }
     });

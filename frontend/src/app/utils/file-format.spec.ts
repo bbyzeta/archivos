@@ -41,6 +41,10 @@ describe('fileIcon', () => {
 });
 
 describe('isPreviewable', () => {
+  it('no previsualiza SVG porque puede contener scripts', () => {
+    expect(isPreviewable(withFile({ mimeType: 'image/svg+xml' }))).toBe(false);
+  });
+
   it('coincide con los tipos que el backend muestra en línea', () => {
     for (const mimeType of ['image/png', 'audio/mpeg', 'video/mp4', 'application/pdf', 'text/plain']) {
       expect(isPreviewable(withFile({ mimeType }))).toBe(true);

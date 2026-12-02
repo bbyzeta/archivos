@@ -207,6 +207,11 @@ public class FolderFileService {
             }
         }
         if (type == null || type.isBlank()) type = "application/octet-stream";
+        try {
+            org.springframework.http.MediaType.parseMediaType(type);
+        } catch (org.springframework.http.InvalidMediaTypeException e) {
+            type = "application/octet-stream";
+        }
         return type.length() > 150 ? "application/octet-stream" : type;
     }
 

@@ -1,5 +1,7 @@
 server:
   port: ${SERVER_PORT:8081}
+  # Con Nginx delante: FORWARD_HEADERS_STRATEGY=native para que el límite de intentos vea la IP real del cliente
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 spring:
   application:

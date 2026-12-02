@@ -36,6 +36,8 @@ export function fileIcon(file: Pick<FolderFile, 'mimeType'>): string {
 /** Mismos tipos que el backend muestra en línea (imagen, audio, vídeo, PDF y texto plano). */
 export function isPreviewable(file: Pick<FolderFile, 'mimeType'>): boolean {
   const mime = file.mimeType;
+  // SVG puede contener scripts: no se previsualiza, se descarga
+  if (mime === 'image/svg+xml') return false;
   return mime === 'application/pdf' || mime === 'text/plain'
     || mime.startsWith('image/') || mime.startsWith('audio/') || mime.startsWith('video/');
 }

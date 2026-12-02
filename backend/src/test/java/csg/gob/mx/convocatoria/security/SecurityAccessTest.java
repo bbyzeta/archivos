@@ -42,6 +42,7 @@ import org.springframework.web.server.ResponseStatusException;
 import csg.gob.mx.convocatoria.dto.PublicFolderResponse;
 import csg.gob.mx.convocatoria.dto.UserResponse;
 import csg.gob.mx.convocatoria.entity.UserEntity;
+import csg.gob.mx.convocatoria.security.LoginAttemptService;
 import csg.gob.mx.convocatoria.repository.UserRepository;
 import csg.gob.mx.convocatoria.service.FolderDirectoryService;
 import csg.gob.mx.convocatoria.service.FolderFileService;
@@ -53,7 +54,7 @@ import csg.gob.mx.convocatoria.service.UserService;
 
 /** Control de acceso: anónimo, USER y ADMIN contra la cadena de seguridad real con JWT real. */
 @WebMvcTest
-@Import({ SecurityConfig.class, JwtProvider.class, JwtAuthenticationFilter.class })
+@Import({ SecurityConfig.class, JwtProvider.class, JwtAuthenticationFilter.class, LoginAttemptService.class })
 @TestPropertySource(properties = {
         "security.jwt.secret-key=dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleS0xMjM0NTY3ODkw",
         "security.jwt.expiration=3600000",
@@ -257,6 +258,44 @@ class SecurityAccessTest {
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
     }
 
+
+    @Test
+    void elSvgNuncaSeMuestraEnLineaYLosArchivosLlevenEncabezadosDeSeguridad() throws Exception {
+        when(folderFileService.getPublicFile("abc123", "dibujo.svg"))
+                .thenReturn(new PublicFile(new ByteArrayResource("<svg onload=alert(1)/>".getBytes()), "dibujo.svg", "image/svg+xml"));
+        when(folderFileService.getPublicFile("abc123", "foto.png"))
+                .thenReturn(new PublicFile(new ByteArrayResource(new byte[] { 1 }), "foto.png", "image/png"));
+
+        mvc.perform(get("/api/public/abc123/file/dibujo.svg"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+        mvc.perform(get("/api/public/abc123/file/foto.png"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("sandbox")));
+    }
+
+    @Test
+    void unTipoDeArchivoInvalidoSeSirveComoBinarioEnLugarDeFallar() throws Exception {
+        when(folderFileService.getPublicFile("abc123", "raro.bin"))
+                .thenReturn(new PublicFile(new ByteArrayResource(new byte[] { 1 }), "raro.bin", "esto-no-es-un-tipo"));
+
+        mvc.perform(get("/api/public/abc123/file/raro.bin"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/octet-stream"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+    }
+
+    @Test
+    void tras5FallosElLoginSeBloqueaIncluidoConLaContrasenaCorrecta() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"username\":\"ana\",\"password\":\"mala\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"ana\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
     // ---------- login ----------
 
     @Test

@@ -19,6 +19,8 @@
 | `STORAGE_BASE_PATH` | `./uploads` | Ruta base en disco |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | Orígenes permitidos (separados por coma) |
 | `SERVER_PORT` | `8081` | Puerto |
+| `SPRING_PROFILES_ACTIVE` | vacío | En producción usar `prod`: la app no arranca con el `JWT_SECRET` de desarrollo ni sin `DB_PASSWORD` (`StartupSafetyCheck`) |
+| `FORWARD_HEADERS_STRATEGY` | `none` | Con Nginx delante usar `native` para que el límite de intentos de login vea la IP real |
 
 ## Modelo de datos
 1. `users`: `id` (UUID PK), `username` (UNIQUE), `password_hash`, `full_name`, `role`, `active`, `created_at`.
@@ -52,3 +54,8 @@ Las URLs públicas se arman dinámicamente con la variable de entorno `APP_BASE_
 - **Seguir la estructura existente:** el código nuevo (Spring Boot y Angular) respeta la organización de carpetas, la arquitectura en capas, las convenciones de nombres y el estilo ya establecidos.
 - **No romper lo funcional:** no modificar migraciones Flyway ya existentes (los cambios de esquema van en migraciones nuevas `V2__...`), la configuración de BD (`archivos_db`), la autenticación JWT ni los flujos probados (`/login` y `/home`).
 - **Alcance controlado:** limitar los cambios al módulo o tarea solicitada y reutilizar servicios, modelos, estilos y endpoints existentes antes de crear nuevas abstracciones.
+
+## Seguridad
+- Login con freno a la fuerza bruta: 5 fallos seguidos por usuario+IP bloquean 15 min (429, `LoginAttemptService`, en memoria).
+- Descargas públicas: nunca se muestran en línea los SVG; todo lo mostrado en línea lleva `nosniff` y `Content-Security-Policy: sandbox` (salvo PDF). Un tipo MIME inválido se sirve como `application/octet-stream`.
+- El frontend no previsualiza SVG (públicos ni locales).
