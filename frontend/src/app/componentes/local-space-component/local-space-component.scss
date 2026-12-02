@@ -1,0 +1,34 @@
+.back-link {
+  color: var(--csg-muted);
+
+  &:hover {
+    color: var(--csg-guinda);
+  }
+}
+
+.drop-zone {
+  border: 2px dashed #b7c7c3;
+  background-color: #fff;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &.dragging {
+    border-color: var(--csg-gold);
+    background-color: #fbf6ea;
+  }
+}
+
+.entry-link {
+  color: var(--csg-green-900);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+
+  &:hover {
+    color: var(--csg-guinda);
+  }
+}
+
+.entry-icon {
+  color: var(--csg-green);
+}

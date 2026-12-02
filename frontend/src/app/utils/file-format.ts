@@ -14,12 +14,12 @@ export function formatSize(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[i]}`;
 }
 
-export function fileType(file: FolderFile): string {
+export function fileType(file: Pick<FolderFile, 'filename'>): string {
   const dot = file.filename.lastIndexOf('.');
   return dot > 0 ? file.filename.substring(dot + 1).toUpperCase() : 'Archivo';
 }
 
-export function fileIcon(file: FolderFile): string {
+export function fileIcon(file: Pick<FolderFile, 'mimeType'>): string {
   const mime = file.mimeType;
   if (mime.startsWith('image/')) return 'bi-file-earmark-image';
   if (mime.startsWith('video/')) return 'bi-file-earmark-play';
@@ -34,7 +34,7 @@ export function fileIcon(file: FolderFile): string {
 }
 
 /** Mismos tipos que el backend muestra en línea (imagen, audio, vídeo, PDF y texto plano). */
-export function isPreviewable(file: FolderFile): boolean {
+export function isPreviewable(file: Pick<FolderFile, 'mimeType'>): boolean {
   const mime = file.mimeType;
   return mime === 'application/pdf' || mime === 'text/plain'
     || mime.startsWith('image/') || mime.startsWith('audio/') || mime.startsWith('video/');

@@ -121,6 +121,38 @@
       }
     }
   }
+
+  <!-- Espacio local: carpeta del dispositivo; los cambios se aplican directamente en el disco -->
+  <section class="mb-4">
+    <h3 class="h6 section-title d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-hdd"></i>Espacio local
+    </h3>
+    <div class="row g-3">
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+        <div class="item-card h-100 position-relative">
+          <div class="card-body-main">
+            <i class="bi bi-hdd-fill folder-icon"></i>
+            <h3 class="h6 mt-2 mb-1 text-break">
+              <a routerLink="/local" class="folder-link stretched-link">
+                {{ local.status() === 'unlinked' ? 'Carpeta del dispositivo' : local.rootName() }}
+              </a>
+            </h3>
+            <p class="text-muted small mb-0">
+              @if (!local.supported) {
+                No disponible en este navegador
+              } @else if (local.status() === 'unlinked') {
+                Sin vincular · Elige una carpeta
+              } @else if (local.status() === 'needs-permission') {
+                Vinculada · Falta confirmar acceso
+              } @else {
+                Vinculada · Cambios directos en tu dispositivo
+              }
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 @if (modalOpen()) {

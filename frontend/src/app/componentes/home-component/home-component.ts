@@ -7,6 +7,7 @@ import { catchError, filter, interval, of, switchMap } from 'rxjs';
 import { Folder } from '../../models/folder.model';
 import { ExplorerPreferencesService } from '../../services/explorer-preferences.service';
 import { FolderService } from '../../services/folder.service';
+import { LocalSpaceService } from '../../services/local-space.service';
 import { sortByKey } from '../../utils/file-explorer';
 import { DEFAULT_FOLDER_COLOR } from '../../utils/folder-colors';
 import { AlertaService } from '../alerts/alert-component';
@@ -28,6 +29,7 @@ export class HomeComponent {
   private readonly fb = inject(FormBuilder);
   private readonly folderService = inject(FolderService);
   private readonly alertService = inject(AlertaService);
+  protected readonly local = inject(LocalSpaceService);
   protected readonly prefs = inject(ExplorerPreferencesService);
 
   readonly folders = signal<Folder[]>([]);
@@ -75,6 +77,7 @@ export class HomeComponent {
 
   constructor() {
     this.loadFolders();
+    void this.local.restore();
 
     // Actualización automática: las carpetas que otros comparten (o dejan de compartir) aparecen sin recargar
     interval(REFRESH_MS).pipe(
